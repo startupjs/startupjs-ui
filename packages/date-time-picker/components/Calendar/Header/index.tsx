@@ -64,6 +64,7 @@ function Header ({
           variant='text'
           disabled=isPrevDisabled
           icon=faAngleLeft
+          aria-label='Previous month'
           onPress=() => onChangeMonth(-1)
         )
         Button.button(
@@ -71,6 +72,7 @@ function Header ({
           variant='text'
           disabled=isNextDisabled
           icon=faAngleRight
+          aria-label='Next month'
           onPress=() => onChangeMonth(1)
         )
   `
