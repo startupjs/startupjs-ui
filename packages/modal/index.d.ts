@@ -28,6 +28,10 @@ export interface ModalProps {
     cancelLabel?: string;
     /** Label for confirm action @default 'Confirm' */
     confirmLabel?: string;
+    /** Color of the confirm action, e.g. 'error' for one that destroys data @default 'primary' */
+    confirmColor?: string;
+    /** Focus the cancel action once shown, for a confirm that destroys data @default false */
+    focusCancel?: boolean;
     /** Show a cross in the header @default true */
     showCross?: boolean;
     /** Makes the backdrop clickable @default true */

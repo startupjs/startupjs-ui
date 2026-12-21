@@ -11,6 +11,8 @@ export interface ConfirmOptions {
   cancelLabel?: string
   /** Label for the confirm button */
   confirmLabel?: string
+  /** The confirm action destroys data: its button is red and the cancel button takes the focus @default false */
+  destructive?: boolean
 }
 
 export default async function confirm (options: string | ConfirmOptions): Promise<boolean> {
@@ -18,6 +20,7 @@ export default async function confirm (options: string | ConfirmOptions): Promis
   let message: unknown
   let cancelLabel: unknown
   let confirmLabel: unknown
+  let destructive: unknown
 
   if (typeof options === 'string') {
     message = options
@@ -26,6 +29,7 @@ export default async function confirm (options: string | ConfirmOptions): Promis
     message = (options as any).message
     cancelLabel = (options as any).cancelLabel
     confirmLabel = (options as any).confirmLabel
+    destructive = (options as any).destructive
   }
 
   if (title != null && typeof title !== 'string') {
@@ -44,6 +48,10 @@ export default async function confirm (options: string | ConfirmOptions): Promis
     throw new Error('[@startupjs-ui/dialogs] confirm: confirmLabel should be a string')
   }
 
+  if (destructive != null && typeof destructive !== 'boolean') {
+    throw new Error('[@startupjs-ui/dialogs] confirm: destructive should be a boolean')
+  }
+
   const normalizedTitle = typeof title === 'string' ? title : undefined
   const normalizedCancelLabel = typeof cancelLabel === 'string' ? cancelLabel : 'Cancel'
   const normalizedConfirmLabel = typeof confirmLabel === 'string' ? confirmLabel : 'OK'
@@ -55,6 +63,8 @@ export default async function confirm (options: string | ConfirmOptions): Promis
       children: message,
       cancelLabel: normalizedCancelLabel,
       confirmLabel: normalizedConfirmLabel,
+      confirmColor: destructive === true ? 'error' : undefined,
+      focusCancel: destructive === true,
       showCross: false,
       enableBackdropPress: false,
       onCancel: () => { resolve(false) },

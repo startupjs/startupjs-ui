@@ -54,6 +54,10 @@ export interface ModalProps {
   cancelLabel?: string
   /** Label for confirm action @default 'Confirm' */
   confirmLabel?: string
+  /** Color of the confirm action, e.g. 'error' for one that destroys data @default 'primary' */
+  confirmColor?: string
+  /** Focus the cancel action once shown, for a confirm that destroys data @default false */
+  focusCancel?: boolean
   /** Show a cross in the header @default true */
   showCross?: boolean
   /** Makes the backdrop clickable @default true */
@@ -102,6 +106,8 @@ function ModalRoot ({
   role,
   cancelLabel = DEFAULT_CANCEL_LABEL,
   confirmLabel = DEFAULT_CONFIRM_LABEL,
+  confirmColor,
+  focusCancel,
   showCross = true,
   enableBackdropPress = true,
   ModalElement = SafeAreaView,
@@ -185,6 +191,8 @@ function ModalRoot ({
             testID=testID
             cancelLabel=cancelLabel
             confirmLabel=confirmLabel
+            confirmColor=confirmColor
+            focusCancel=focusCancel
             showCross=showCross
             enableBackdropPress=enableBackdropPress
             ModalElement=ModalElement

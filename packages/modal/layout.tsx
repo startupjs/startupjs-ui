@@ -46,6 +46,10 @@ export interface ModalLayoutProps {
   cancelLabel?: string
   /** Confirm action label @default 'Confirm' */
   confirmLabel?: string
+  /** Confirm action color @default 'primary' */
+  confirmColor?: string
+  /** Focus the cancel action once shown @default false */
+  focusCancel?: boolean
   /** Component used to wrap modal content */
   ModalElement?: ComponentType<any>
   /** Show cross button in header */
@@ -75,6 +79,8 @@ function Modal ({
   dismissLabel,
   cancelLabel = DEFAULT_CANCEL_LABEL,
   confirmLabel = DEFAULT_CONFIRM_LABEL,
+  confirmColor,
+  focusCancel,
   ModalElement,
   showCross,
   enableBackdropPress,
@@ -197,6 +203,8 @@ function Modal ({
   const actionsProps = {
     cancelLabel,
     confirmLabel,
+    confirmColor,
+    focusCancel,
     onCancel: _onCancel,
     onConfirm: _onConfirm
   }

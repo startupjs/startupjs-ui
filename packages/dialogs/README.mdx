@@ -72,11 +72,14 @@ return pug`
 Asks the user to confirm or cancel an action. The dialog shows `Cancel` and `OK` buttons. Returns `true` if the user clicks `OK`, or `false` if they click `Cancel`.
 
 You can pass either a plain string or an options object with `title`, `message`,
-`cancelLabel`, and `confirmLabel`.
+`cancelLabel`, `confirmLabel` and `destructive`.
 
 ```js
-const result = await confirm(message | { title?, message, cancelLabel?, confirmLabel? })
+const result = await confirm(message | { title?, message, cancelLabel?, confirmLabel?, destructive? })
 ```
+
+For an action that destroys data, pass `destructive: true`: the confirm button is red
+(`error`) and the cancel button takes the focus, so pressing Enter cancels.
 
 ```jsx example
 const [pressedButtonText, setPressedButtonText] = useState()
