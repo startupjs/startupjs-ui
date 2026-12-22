@@ -7,6 +7,9 @@
   "main": "index.tsx",
   "types": "index.d.ts",
   "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test 'test/*.test.mjs'"
+  },
   "dependencies": {
     "@startupjs-ui/button": "^0.3.7",
     "@startupjs-ui/core": "^0.3.0",
