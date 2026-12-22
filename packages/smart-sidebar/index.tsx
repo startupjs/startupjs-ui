@@ -79,12 +79,16 @@ function SmartSidebar ({
       // to desktop resolution or when rendering happen on desktop resolution
       // we open sidebar if it was opened on mobile resolution or default value
       const currentOpen = $open.get()
-      $open.set(currentOpen || defaultOpen)
+      // only when that opens it: writing false over a closed or missing
+      // state changes nothing on screen, yet re-renders everything that
+      // reads it right after the first render
+      if (!currentOpen && defaultOpen) $open.set(defaultOpen)
     } else {
       // when change dimensions from desktop
       // to mobile resolution or when rendering heppen for mobile resolution
-      // we always close sidebars
-      $open.set(false)
+      // we always close sidebars: an open one (a closed or missing state
+      // stays as it is, for the same reason)
+      if ($open.get()) $open.set(false)
     }
   }, [$fixedLayout.get()])
 

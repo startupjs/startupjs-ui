@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-native'
 import { expect, userEvent } from 'storybook/test'
 import { $, observer } from 'startupjs'
@@ -72,6 +73,71 @@ const SmartSidebarStates = observer(function SmartSidebarStates () {
   )
 })
 
+// What the open state holds after the sidebar mounted: a write only opens or
+// closes it, so a closed sidebar leaves a missing state missing. `sidebar`
+// holds the props the case gives (the rest keep their defaults)
+const OpenStateCase = observer(function OpenStateCase ({
+  title,
+  sidebar,
+  initialOpen,
+  initialDisabled = false,
+  toggleDisabled = false,
+  uncontrolled = false
+}: {
+  title: string
+  sidebar: Partial<ComponentProps<typeof SmartSidebar>>
+  initialOpen?: boolean
+  initialDisabled?: boolean
+  toggleDisabled?: boolean
+  uncontrolled?: boolean
+}) {
+  const $open = $(initialOpen)
+  const $disabled = $(initialDisabled)
+  const open = $open.get()
+
+  return (
+    <Div gap={1}>
+      <Span>{title}: {uncontrolled ? 'uncontrolled' : open === undefined ? 'missing' : String(open)}</Span>
+      {toggleDisabled
+        ? (
+          <Button onPress={() => { $disabled.set(!$disabled.get()) }}>
+            {title}: toggle disabled
+          </Button>
+          )
+        : null}
+      <SmartSidebar
+        {...sidebar}
+        {...(uncontrolled ? {} : { $open })}
+        disabled={$disabled.get()}
+        renderContent={() => <Span>{title} navigation</Span>}
+      >
+        <Span>{title} workspace</Span>
+      </SmartSidebar>
+    </Div>
+  )
+})
+
+const FIXED = { fixedLayoutBreakpoint: 1, width: 200 }
+const DRAWER = { fixedLayoutBreakpoint: 99999 }
+
+const OpenStateCases = observer(function OpenStateCases () {
+  return (
+    <StoryStack>
+      <OpenStateCase title='Fixed, closed by default' sidebar={FIXED} />
+      <OpenStateCase title='Drawer, never opened' sidebar={DRAWER} />
+      <OpenStateCase title='Fixed, open by default' sidebar={{ ...FIXED, defaultOpen: true }} />
+      <OpenStateCase title='Fixed, closed, open by default' sidebar={{ ...FIXED, defaultOpen: true }} initialOpen={false} />
+      <OpenStateCase title='Fixed, left open' sidebar={FIXED} initialOpen />
+      <OpenStateCase title='Drawer, left open' sidebar={DRAWER} initialOpen />
+      <OpenStateCase title='Drawer, closed' sidebar={{ ...DRAWER, position: 'right', lazy: true }} initialOpen={false} />
+      <OpenStateCase title='Fixed, disabled on mount' sidebar={{ ...FIXED, defaultOpen: true }} initialDisabled />
+      <OpenStateCase title='Fixed, disabled toggled' sidebar={{ ...FIXED, defaultOpen: true }} toggleDisabled />
+      <OpenStateCase title='Drawer, disabled toggled' sidebar={DRAWER} initialOpen toggleDisabled />
+      <OpenStateCase title='Uncontrolled, default breakpoint' sidebar={{}} uncontrolled />
+    </StoryStack>
+  )
+})
+
 const meta = {
   title: 'Navigation/SmartSidebar',
   component: SmartSidebarStates,
@@ -113,5 +179,38 @@ export const Branches: Story = {
     await expect(canvas.getByText('Drawer branch navigation')).toBeVisible()
     await userEvent.click(openButtons[1])
     await expect(canvas.getByText('Drawer branch navigation')).toBeVisible()
+  }
+}
+
+export const OpenStateWrites: Story = {
+  tags: ['interaction'],
+  render: () => <OpenStateCases />,
+  play: async ({ canvas }) => {
+    // a closed sidebar writes nothing: a missing state stays missing
+    await expect(canvas.getByText('Fixed, closed by default: missing')).toBeVisible()
+    await expect(canvas.getByText('Drawer, never opened: missing')).toBeVisible()
+    // a write that opens or closes it still happens
+    await expect(canvas.getByText('Fixed, open by default: true')).toBeVisible()
+    await expect(canvas.getByText('Fixed, closed, open by default: true')).toBeVisible()
+    await expect(canvas.getByText('Fixed, left open: true')).toBeVisible()
+    await expect(canvas.getByText('Drawer, left open: false')).toBeVisible()
+    await expect(canvas.getByText('Drawer, closed: false')).toBeVisible()
+
+    // a disabled sidebar writes nothing on mount
+    await expect(canvas.getByText('Fixed, disabled on mount: missing')).toBeVisible()
+    await expect(canvas.getByText('Uncontrolled, default breakpoint workspace')).toBeVisible()
+
+    // disabling the fixed sidebar sets the default, as before; the drawer's state is left alone
+    await expect(canvas.getByText('Fixed, disabled toggled: true')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Fixed, disabled toggled: toggle disabled' }))
+    await expect(canvas.getByText('Fixed, disabled toggled: true')).toBeVisible()
+    await expect(canvas.getByText('Drawer, disabled toggled: false')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Drawer, disabled toggled: toggle disabled' }))
+    await expect(canvas.getByText('Drawer, disabled toggled: false')).toBeVisible()
+
+    // a resize that keeps the layout writes nothing either
+    ;(window.visualViewport ?? window).dispatchEvent(new Event('resize'))
+    await expect(canvas.getByText('Fixed, closed by default: missing')).toBeVisible()
+    await expect(canvas.getByText('Drawer, never opened: missing')).toBeVisible()
   }
 }
