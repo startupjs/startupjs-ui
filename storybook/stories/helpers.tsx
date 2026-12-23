@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
-import { type ReactNode } from 'react'
+import { Component, type ReactNode } from 'react'
 import { Div, Span } from 'startupjs-ui'
 
 export const PERSON_OPTIONS = [
@@ -44,4 +44,17 @@ export function StorySection ({
       {children}
     </Div>
   )
+}
+
+// Shows the message of the error its children throw while they render
+export class ErrorMessage extends Component<{ children?: ReactNode }, { message?: string }> {
+  state: { message?: string } = {}
+
+  static getDerivedStateFromError (error: Error) {
+    return { message: error.message }
+  }
+
+  render () {
+    return this.state.message ? <Span>{this.state.message}</Span> : this.props.children
+  }
 }

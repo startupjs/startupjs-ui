@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-native'
-import { expect, waitFor } from 'storybook/test'
-import { Button, Collapse, Div, Span } from 'startupjs-ui'
-import { StorySection, StoryStack } from './helpers'
+import { expect, waitFor, within } from 'storybook/test'
+import { $, observer } from 'startupjs'
+import { Button, Collapse, Div, Span, TextInput } from 'startupjs-ui'
+import { ErrorMessage, StorySection, StoryStack } from './helpers'
 
 function CollapseStates () {
   const [open, setOpen] = useState(true)
@@ -40,6 +41,65 @@ function CollapseStates () {
       <Button onPress={() => { setOpen(true) }}>
         Reset first example
       </Button>
+    </StoryStack>
+  )
+}
+
+// The hint above the field goes away with the first letter, and the list of
+// names above it grows while one types
+function ContentAboveField () {
+  const [text, setText] = useState('')
+  const names = text.split(',').map(name => name.trim()).filter(Boolean)
+
+  return (
+    <Collapse title='New participants' open>
+      {!text && <Span description>Separate the names with commas.</Span>}
+      {names.length && <Span>To add: {names.length}</Span>}
+      {names.map(name => <Span key={name}>{name}</Span>)}
+      <TextInput value={text} aria-label='Names' onChangeText={setText} />
+      {names.map(name => <Span key={name} description>Badge for {name}</Span>)}
+      Everyone gets an invitation.
+    </Collapse>
+  )
+}
+
+const BoundCollapse = observer(function BoundCollapse () {
+  const $open = $(false)
+
+  return (
+    <StoryStack>
+      <Span>Bound section open: {String($open.get())}</Span>
+      <Collapse title='Bound section' $open={$open}>
+        <Span>Kept in the model</Span>
+      </Collapse>
+      <Collapse testID='untitled'>
+        <Span>Neither a title nor a handler</Span>
+      </Collapse>
+    </StoryStack>
+  )
+})
+
+function RefusedLayouts () {
+  return (
+    <StoryStack>
+      <ErrorMessage>
+        <Collapse>
+          <Collapse.Header>One</Collapse.Header>
+          <Collapse.Header>Two</Collapse.Header>
+        </Collapse>
+      </ErrorMessage>
+      <ErrorMessage>
+        <Collapse>
+          <Collapse.Content>One</Collapse.Content>
+          <Collapse.Content>Two</Collapse.Content>
+        </Collapse>
+      </ErrorMessage>
+      <ErrorMessage>
+        <Collapse>
+          <Collapse.Content>Inside</Collapse.Content>
+          <Span>Outside</Span>
+        </Collapse>
+      </ErrorMessage>
     </StoryStack>
   )
 }
@@ -86,5 +146,57 @@ export const States: Story = {
 
     await userEvent.click(resetButton)
     await waitFor(() => expect(canvas.getByText('First example open: true')).toBeVisible())
+  }
+}
+
+export const ContentStaysMounted: Story = {
+  tags: ['interaction'],
+  render: () => <ContentAboveField />,
+  play: async ({ canvas, userEvent }) => {
+    const field = canvas.getByRole('textbox', { name: 'Names' })
+    await expect(canvas.getByText('Separate the names with commas.')).toBeInTheDocument()
+    // an empty child draws nothing, a zero included
+    await expect(canvas.queryByText('0')).not.toBeInTheDocument()
+
+    await userEvent.type(field, 'Ada, Grace')
+
+    // the same field: a new one in its place has lost the focus and the text
+    await expect(field).toBeInTheDocument()
+    await expect(field).toHaveFocus()
+    await expect(field).toHaveValue('Ada, Grace')
+    await expect(canvas.queryByText('Separate the names with commas.')).not.toBeInTheDocument()
+    await expect(canvas.getByText('To add: 2')).toBeInTheDocument()
+
+    // both lists show, though their items have the same keys
+    for (const name of ['Ada', 'Grace']) {
+      await expect(canvas.getByText(name)).toBeInTheDocument()
+      await expect(canvas.getByText(`Badge for ${name}`)).toBeInTheDocument()
+    }
+    await expect(canvas.getByText('Everyone gets an invitation.')).toBeInTheDocument()
+  }
+}
+
+export const BoundToModel: Story = {
+  tags: ['interaction'],
+  render: () => <BoundCollapse />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByText('Bound section open: false')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Bound section' }))
+    await expect(await canvas.findByText('Bound section open: true')).toBeVisible()
+
+    // pressed without a handler, it stays as it is
+    const untitled = within(canvas.getByTestId('untitled'))
+    await userEvent.click(untitled.getByRole('button'))
+    await expect(untitled.getByRole('button')).toBeVisible()
+  }
+}
+
+export const RefusesUnclearLayouts: Story = {
+  tags: ['interaction'],
+  render: () => <RefusedLayouts />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('[ui -> Collapse] You must specify a single <Collapse.Header>')).toBeVisible()
+    await expect(canvas.getByText('[ui -> Collapse] You must specify a single <Collapse.Content>')).toBeVisible()
+    await expect(canvas.getByText(/^\[ui -> Collapse\] React elements found directly within <Collapse>\./)).toBeVisible()
   }
 }

@@ -67,12 +67,9 @@ function Collapse ({
 
   let header: ReactNode | undefined
   let content: ReactNode | undefined
-  const contentChildren: ReactNode[] = []
 
   React.Children.forEach(children as any, (child: any) => {
-    if (!child) return
-
-    switch (child.type) {
+    switch (child?.type) {
       case CollapseHeader:
         if (header) throw Error('[ui -> Collapse] You must specify a single <Collapse.Header>')
         header = child
@@ -81,10 +78,14 @@ function Collapse ({
         if (content) throw Error('[ui -> Collapse] You must specify a single <Collapse.Content>')
         content = child
         break
-      default:
-        contentChildren.push(child as ReactNode)
     }
   })
+
+  // toArray() keys each child by its place among the children. So a content
+  // child stays mounted, with its state and focus, when one before it renders
+  // nothing or a list before it changes its length
+  const contentChildren = React.Children.toArray(children)
+    .filter((child: any) => child && ![CollapseHeader, CollapseContent].includes(child.type))
 
   if (content && contentChildren.length > 0) {
     throw Error('[ui -> Collapse] React elements found directly within <Collapse>. ' +
