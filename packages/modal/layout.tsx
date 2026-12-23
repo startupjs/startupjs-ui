@@ -96,12 +96,9 @@ function Modal ({
   let header: ReactNode | undefined
   let actions: ReactNode | undefined
   let content: ReactNode | undefined
-  const contentChildren: ReactNode[] = []
 
   React.Children.forEach(children, child => {
-    if (!child) return
-
-    switch ((child as any).type) {
+    switch ((child as any)?.type) {
       case ModalHeader:
         if (header) throw Error('[ui -> Modal] You must specify a single <Modal.Header>')
         header = child
@@ -114,10 +111,14 @@ function Modal ({
         if (content) throw Error('[ui -> Modal] You must specify a single <Modal.Content>')
         content = child
         break
-      default:
-        contentChildren.push(child)
     }
   })
+
+  // toArray() keys each child by its place among the children. So a content
+  // child stays mounted, with its state and focus, when one before it renders
+  // nothing or a list before it changes its length
+  const contentChildren = React.Children.toArray(children)
+    .filter((child: any) => child && ![ModalHeader, ModalContent, ModalActions].includes(child.type))
 
   if (content && contentChildren.length > 0) {
     throw Error('[ui -> Modal] React elements found directly within <Modal>. ' +

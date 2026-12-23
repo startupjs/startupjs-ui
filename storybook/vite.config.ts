@@ -68,9 +68,11 @@ export default defineConfig({
     ],
     include: [
       '@babel/runtime/helpers/asyncToGenerator',
+      '@babel/runtime/helpers/callSuper',
       '@babel/runtime/helpers/classCallCheck',
       '@babel/runtime/helpers/defineProperty',
       '@babel/runtime/helpers/createClass',
+      '@babel/runtime/helpers/inherits',
       '@babel/runtime/helpers/interopRequireDefault',
       '@babel/runtime/helpers/interopRequireWildcard',
       '@babel/runtime/helpers/objectDestructuringEmpty',
