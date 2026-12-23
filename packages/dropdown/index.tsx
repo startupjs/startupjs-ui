@@ -1,6 +1,7 @@
 import React, { useState, useRef, useImperativeHandle, useEffect, type ReactNode, type RefObject } from 'react'
 import {
   Dimensions,
+  Platform,
   UIManager,
   StyleSheet,
   Text,
@@ -17,6 +18,7 @@ import ScrollView from '@startupjs-ui/scroll-view'
 import DropdownCaption from './components/Caption'
 import DropdownItem from './components/Item'
 import { useKeyboard } from './helpers'
+import { focusTriggerAfterClose } from './helpers/focusTriggerAfterClose'
 import STYLES from './index.cssx.styl'
 
 export const _PropsJsonSchema = {/* DropdownProps */}
@@ -101,6 +103,7 @@ function Dropdown ({
   ref
 }: DropdownProps): ReactNode {
   const popoverRef = useRef<PopoverRef>(null)
+  const triggerRef = useRef<any>(null)
   const refScroll = useRef<any>(null)
   const renderContent = useRef<any[]>([])
   const closeReason = useRef<null | 'toggle' | 'select' | 'dismiss' | 'resize'>(null)
@@ -191,6 +194,19 @@ function Dropdown ({
     })
   }
 
+  // Web only: the focus back on the trigger as the menu closes: at once when
+  // it is in the menu (an option was clicked), else in the next frame unless
+  // an item's action moved it elsewhere (helpers/focusTriggerAfterClose)
+  function focusTrigger (menuNode?: any) {
+    if (Platform.OS !== 'web') return
+    focusTriggerAfterClose({
+      doc: document,
+      getTrigger: () => triggerRef.current,
+      menuNode,
+      nextFrame: requestAnimationFrame
+    })
+  }
+
   let caption: ReactNode = null
   let activeLabel = ''
   renderContent.current = []
@@ -263,6 +279,12 @@ function Dropdown ({
     `
 
     const handlePopoverCloseComplete = () => {
+      // the menu's node, read before the menu is hidden: focus inside it
+      // goes back to the trigger before it leaves the page
+      const menuNode = refScroll.current?.getScrollableNode
+        ? refScroll.current.getScrollableNode()
+        : refScroll.current
+      focusTrigger(menuNode)
       $isShow.set(false)
       if (closeReason.current !== 'select' && closeReason.current !== 'toggle' && closeReason.current !== 'resize') {
         onDismiss && onDismiss()
@@ -285,6 +307,7 @@ function Dropdown ({
         testID=popoverTestID
       )
         TouchableOpacity(
+          ref=triggerRef
           testID=testID
           disabled=disabled
           role='button'

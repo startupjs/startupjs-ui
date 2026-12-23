@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-native'
 import { expect, screen, waitFor, within } from 'storybook/test'
-import { Card, Div, Dropdown, Span } from 'startupjs-ui'
+import { Card, Div, Dropdown, Span, TextInput } from 'startupjs-ui'
 import { PERSON_OPTIONS, StorySection, StoryStack } from './helpers'
 
 function DropdownStates () {
@@ -52,6 +52,48 @@ function DropdownStates () {
           <Span description>{String(value)}</Span>
         </Div>
       </Card>
+    </StoryStack>
+  )
+}
+
+// Where the focus goes when the menu closes: back to the trigger after a
+// pick, unless the pick's action moved it elsewhere
+function DropdownFocusReturn () {
+  const [speaker, setSpeaker] = useState<string | number>('grace')
+  const [noteFor, setNoteFor] = useState<string | number>('grace')
+  const noteRef = useRef<any>(null)
+
+  return (
+    <StoryStack>
+      <StorySection
+        title='Focus after a pick'
+        description='Picking an option closes the menu and puts the focus back on the trigger, so the keyboard carries on from it.'
+      >
+        <Dropdown value={speaker} aria-label='Focus return dropdown' onChange={setSpeaker} style={{ width: 280 }}>
+          {PERSON_OPTIONS.map(person => (
+            <Dropdown.Item key={person.value} value={person.value} label={person.label} />
+          ))}
+        </Dropdown>
+      </StorySection>
+      <StorySection
+        title='Focus moved by the pick'
+        description='This pick focuses the note field; the focus stays there when the menu closes.'
+      >
+        <Dropdown
+          value={noteFor}
+          aria-label='Note for dropdown'
+          onChange={(nextValue?: string | number) => {
+            setNoteFor(nextValue ?? '')
+            noteRef.current?.focus()
+          }}
+          style={{ width: 280 }}
+        >
+          {PERSON_OPTIONS.map(person => (
+            <Dropdown.Item key={person.value} value={person.value} label={person.label} />
+          ))}
+        </Dropdown>
+        <TextInput ref={noteRef} aria-label='Note' placeholder='Note' style={{ width: 280 }} />
+      </StorySection>
     </StoryStack>
   )
 }
@@ -115,5 +157,25 @@ export const States: Story = {
     })
     await userEvent.click(popupItem)
     await waitFor(() => expect(canvas.getByText('hedy')).toBeVisible())
+  }
+}
+
+export const FocusReturn: Story = {
+  tags: ['interaction'],
+  render: () => <DropdownFocusReturn />,
+  play: async ({ canvas, userEvent }) => {
+    const speakerTrigger = canvas.getByRole('button', { name: 'Focus return dropdown' })
+    await userEvent.click(speakerTrigger)
+    const speakerList = await waitFor(() => screen.getByRole('listbox'))
+    await userEvent.click(within(speakerList).getByRole('option', { name: 'Ada Lovelace' }))
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+    await waitFor(() => expect(speakerTrigger).toHaveFocus())
+
+    const noteForTrigger = canvas.getByRole('button', { name: 'Note for dropdown' })
+    await userEvent.click(noteForTrigger)
+    const noteForList = await waitFor(() => screen.getByRole('listbox'))
+    await userEvent.click(within(noteForList).getByRole('option', { name: 'Hedy Lamarr' }))
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+    await expect(canvas.getByRole('textbox', { name: 'Note' })).toHaveFocus()
   }
 }
