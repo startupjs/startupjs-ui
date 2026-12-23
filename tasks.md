@@ -298,6 +298,7 @@ Status legend:
   - Only parts of the opened web picker currently expose stable test IDs (`calendarTestID`); the overall popup/time list targeting contract is still inconsistent for E2E.
   - The wrapped input shell is not currently discoverable by `getByLabelText()` in this Storybook setup, so label semantics still need work here.
   - Opening the time-mode picker is currently unstable in this Storybook web harness and drops into the generic Storybook error shell; revisit in a later debugging pass.
+  - The calendar's month buttons, arrows only, are named "Previous month" and "Next month"; `MonthNavigation` and `MonthBounds` cover them, the year list and the minDate/maxDate bounds.
 
 ### dialogs
 - Status: covered with follow-up
