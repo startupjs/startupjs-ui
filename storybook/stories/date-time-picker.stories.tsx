@@ -473,6 +473,99 @@ export const OwnInput: Story = {
   }
 }
 
+// a button that takes the picker's keys
+export const KeyboardOwnButton: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <DateTimePickerBetweenFields
+      label='Due date'
+      mode='date'
+      start={MARCH_18}
+      renderInput={({ ref, value, onChangeVisible, onKeyPress, onKeyUp, 'aria-haspopup': ariaHasPopup }: any) => (
+        <Button
+          ref={ref}
+          aria-haspopup={ariaHasPopup}
+          onPress={() => onChangeVisible(true)}
+          onKeyDown={onKeyPress}
+          onKeyUp={onKeyUp}
+        >
+          {value}
+        </Button>
+      )}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const findButton = async (name: string) => await canvas.findByRole('button', { name })
+    await expect(await findButton('03/18/2026')).toHaveAttribute('aria-haspopup', 'grid')
+
+    // Tab reaches it and opens nothing; Enter opens the calendar and goes into it
+    await userEvent.click(canvas.getByLabelText('Before'))
+    await userEvent.tab()
+    await expect(await findButton('03/18/2026')).toHaveFocus()
+    await expect(queryPopover()).toBeNull()
+    await userEvent.keyboard('{Enter}')
+    await isOnDay('March 18, 2026')
+
+    // a day picked with the keys gives the button the focus back
+    await userEvent.keyboard('{ArrowRight}{Enter}')
+    await isClosed()
+    await expect(await findButton('03/19/2026')).toHaveFocus()
+
+    // so does Escape inside
+    await userEvent.keyboard('{ArrowDown}')
+    await isOnDay('March 19, 2026')
+    await userEvent.keyboard('{ArrowRight}{Escape}')
+    await isClosed()
+    await expect(await findButton('03/19/2026')).toHaveFocus()
+
+    // opened with the mouse, the focus stays on the button; Tab goes on and closes it
+    await userEvent.click(await findButton('03/19/2026'))
+    await isOpen()
+    await expect(await findButton('03/19/2026')).toHaveFocus()
+    await userEvent.tab()
+    await isClosed()
+    await expect(canvas.getByLabelText('After')).toHaveFocus()
+  }
+}
+
+// a text input that takes the picker's props as they are, with words of its own
+export const KeyboardOwnTextInput: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <DateTimePickerBetweenFields
+      label='Due date'
+      mode='date'
+      start={MARCH_18}
+      renderInput={({ onChangeVisible, value, ...inputProps }: any) => (
+        <TextInput {...inputProps} value={`Due ${value as string}`} />
+      )}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const field = await canvas.findByLabelText('Due date')
+    await userEvent.click(canvas.getByLabelText('Before'))
+    await userEvent.tab()
+    await isOpen()
+
+    // Escape closes it, and it stays closed on the field
+    await userEvent.keyboard('{Escape}')
+    await isClosed()
+    await expect(field).toHaveFocus()
+
+    // a click opens it again
+    await userEvent.click(field)
+    await isOpen()
+
+    // open already, the arrow goes into it
+    await userEvent.keyboard('{ArrowDown}')
+    await isOnDay('March 18, 2026')
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await isClosed()
+    await expect(field).toHaveFocus()
+    await expect(field).toHaveValue('Due 03/25/2026')
+  }
+}
+
 export const DayOfNextYear: Story = {
   tags: ['interaction'],
   render: () => (

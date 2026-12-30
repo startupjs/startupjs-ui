@@ -286,8 +286,12 @@ function DateTimePicker ({
       if (focusNext === 'field') focusField()
       if (focusNext) return
     }
-    // Prevent crashes when custom renderer passed via props
-    if (renderInput) return
+    // Prevent crashes when custom renderer passed via props: the focus isn't
+    // moved to such a field, only on into the calendar, for a key that asks
+    if (renderInput) {
+      if (visible) focusContent()
+      return
+    }
     if (visible) {
       inputRef?.current?.focus?.()
       // opened again before it was gone, its content is still there
@@ -337,7 +341,8 @@ function DateTimePicker ({
     onChangeVisible(false)
   }
 
-  // react-native-web's TextInput calls onKeyPress for every key that goes down
+  // react-native-web's TextInput calls onKeyPress for every key that goes down;
+  // a field drawn by `renderInput` that is no text input gives it as onKeyDown
   function onFieldKeyPress (event: any) {
     if (visible && event.key === 'Tab') return closeByKey('stay')
     if (visible && event.key === 'Escape') {
@@ -401,13 +406,11 @@ function DateTimePicker ({
     inputProps.editable = false
     inputProps.onFocus = _onPressIn
     if (textInput) inputProps['aria-valuetext'] = textInput
-    if (!renderInput) {
-      if (mode !== 'time') inputProps['aria-haspopup'] = 'grid'
-      inputProps.onKeyPress = onFieldKeyPress
-      inputProps.onKeyUp = onFieldKeyUp
-      // closed by a key, the field still has the focus: a click opens it again
-      inputProps.onClick = () => { if (!visible) _onPressIn() }
-    }
+    if (mode !== 'time') inputProps['aria-haspopup'] = 'grid'
+    inputProps.onKeyPress = onFieldKeyPress
+    inputProps.onKeyUp = onFieldKeyUp
+    // closed by a key, the field still has the focus: a click opens it again
+    inputProps.onClick = () => { if (!visible) _onPressIn() }
   }
 
   if (Platform.OS === 'android') {

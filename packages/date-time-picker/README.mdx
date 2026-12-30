@@ -89,7 +89,23 @@ The calendar opens as its field takes the focus, by mouse or by Tab.
 - **On a time:** the up and down arrows move, Enter picks.
 - A pick, Escape, and Tab on the last thing inside give the focus back to the field.
 
-An input drawn by `renderInput` opens the calendar its own way; the keys inside work the same.
+An input drawn by `renderInput` gets the same keys with its props: `onKeyPress`, `onKeyUp`, `onClick` and `aria-haspopup`, and `ref` for the focus to come back to. A `TextInput` takes them as they are. Anything else, such as a button, gives `onKeyPress` as its `onKeyDown`:
+
+```jsx
+renderInput={({ ref, value, onChangeVisible, onKeyPress, onKeyUp, 'aria-haspopup': ariaHasPopup }) => (
+  <Button
+    ref={ref}
+    aria-haspopup={ariaHasPopup}
+    onPress={() => onChangeVisible(true)}
+    onKeyDown={onKeyPress}
+    onKeyUp={onKeyUp}
+  >
+    {value}
+  </Button>
+)}
+```
+
+Without them it opens the calendar its own way, and the keys inside work the same.
 
 ## Sandbox
 
