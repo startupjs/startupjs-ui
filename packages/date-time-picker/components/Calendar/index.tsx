@@ -31,6 +31,11 @@ function Calendar ({
   const moment = useMoment()
   const $uiDate = $(+moment(date).seconds(0).milliseconds(0))
 
+  // the day the keys move to is in another month (Days)
+  function onChangeMonth (months: number) {
+    $uiDate.set(+moment.tz($uiDate.get(), timezone).add(months, 'month'))
+  }
+
   return pug`
     Div(
       testID=testID
@@ -55,6 +60,7 @@ function Calendar ({
         maxDate=maxDate
         disabledDays=disabledDays
         onChangeDate=onChangeDate
+        onChangeMonth=onChangeMonth
       )
   `
 }

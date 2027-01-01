@@ -1,9 +1,11 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useCallback,
   useImperativeHandle,
+  useState,
   type ReactNode,
   type RefObject
 } from 'react'
@@ -27,7 +29,25 @@ interface TimeSelectProps {
   maxDate?: number
   timeInterval: number
   onChangeDate?: (value: number) => void
+  /** Called once the time that is the list's Tab stop is drawn */
+  onTabStop: () => void
   ref?: RefObject<TimeSelectRef>
+}
+
+// One time of the list; `onTabStop` is given to the one that is the
+// Tab stop and called with its node once it is drawn. The ref is an object: Div
+// sets a pressable block's role, and its disabled state, through `ref.current`
+function TimeCell ({ onTabStop, children, ...props }: any): ReactNode {
+  const cellRef = useRef<any>(null)
+  useLayoutEffect(() => { onTabStop?.(cellRef.current) }, [onTabStop])
+
+  return pug`
+    Div(
+      ...props
+      ref=cellRef
+      tabIndex=onTabStop ? 0 : -1
+    )= children
+  `
 }
 
 // TODO: add displayTimeVariant
@@ -40,6 +60,7 @@ function TimeSelect ({
   maxDate,
   timeInterval,
   onChangeDate,
+  onTabStop,
   ref
 }: TimeSelectProps): ReactNode {
   const moment = useMoment()
@@ -89,14 +110,40 @@ function TimeSelect ({
     scrollToIndex()
   }, [scrollToIndex])
 
-  function renderItem ({ item }: { item: any }): ReactNode {
+  // web: the times are one Tab stop (the picked one, else the first)
+  // and the up and down arrows move between them
+  const [current, setCurrent] = useState<number | null>(null)
+  const movedRef = useRef(false)
+  const picked = preparedData.findIndex(item => +moment(date) === item.value)
+  const tabStop = current ?? Math.max(picked, 0)
+
+  function onTimeKeyDown (event: any, index: number) {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    const step = event.key === 'ArrowUp' ? -1 : 1
+    event.preventDefault()
+    if (!preparedData[index + step]) return
+    movedRef.current = true
+    setCurrent(index + step)
+  }
+
+  // the time an arrow led to takes the focus as it becomes the Tab stop. The list
+  // draws a late time only once it is scrolled there: the picker is told then
+  const onTabStopDrawn = useCallback((node: any) => {
+    if (!movedRef.current) return onTabStop()
+    movedRef.current = false
+    node?.focus?.()
+  }, [onTabStop])
+
+  function renderItem ({ item, index }: { item: any, index: number }): ReactNode {
     const isActive = +moment(date) === item.value
 
     return pug`
-      Div.cell(
+      TimeCell.cell(
         styleName={ isActive }
         disabled=item.disabled
+        onTabStop=index === tabStop ? onTabStopDrawn : undefined
         onPress=() => onChangeDate && onChangeDate(item.value)
+        onKeyDown=event => onTimeKeyDown(event, index)
       )
         Span.label(styleName={ isActive })
           = item.label

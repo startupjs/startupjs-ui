@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useMemo,
   useRef,
   useState,
@@ -130,6 +131,41 @@ function DateTimePicker ({
 
   useImperativeHandle(ref, () => inputRef.current)
 
+  // web: the calendar by keyboard. It opens as its field takes the
+  // focus. The down arrow, Enter and Space go into it; Tab goes on to the next
+  // field and closes it; Escape closes it. A day picked with the keys, Escape or
+  // the last Tab inside gives the focus back to the field, which stays closed.
+  // Where the focus goes as the calendar opens or closes: 'content', 'field',
+  // or 'stay'; without one it is as with the mouse
+  const focusNextRef = useRef<'content' | 'field' | 'stay' | null>(null)
+  const contentRef = useRef<any>(null)
+  // the keys, not the mouse, were used inside last
+  const byKeysRef = useRef(false)
+  const focusingFieldRef = useRef(false)
+  const closedByEscapeRef = useRef(false)
+
+  function focusField () {
+    focusingFieldRef.current = true
+    inputRef.current?.focus?.()
+    focusingFieldRef.current = false
+  }
+
+  // not scrolled to: it takes the focus before it has its place on the page
+  const focusContent = useCallback(() => {
+    const find = (selector: string) => contentRef.current?.querySelector?.(selector)
+    const target = focusNextRef.current === 'content' &&
+      (find('[role="gridcell"][tabindex="0"]') || find('[tabindex="0"]'))
+    if (!target) return
+    focusNextRef.current = null
+    byKeysRef.current = true
+    target.focus({ preventScroll: true })
+  }, [])
+
+  const setContent = useCallback((node: any) => {
+    contentRef.current = node
+    focusContent()
+  }, [focusContent])
+
   function onDismiss () {
     onChangeVisible(false)
   }
@@ -243,14 +279,27 @@ function DateTimePicker ({
   const [tempDate, setTempDate] = useTempDate({ visible: !!visible, date, timezone: timezone as any, moment })
 
   useEffect(() => {
-    // Prevent crashes when custom renderer passed via props
-    if (renderInput) return
+    if (!visible) {
+      const focusNext = focusNextRef.current
+      focusNextRef.current = null
+      byKeysRef.current = false
+      if (focusNext === 'field') focusField()
+      if (focusNext) return
+    }
+    // Prevent crashes when custom renderer passed via props: the focus isn't
+    // moved to such a field, only on into the calendar, for a key that asks
+    if (renderInput) {
+      if (visible) focusContent()
+      return
+    }
     if (visible) {
       inputRef?.current?.focus?.()
+      // opened again before it was gone, its content is still there
+      focusContent()
     } else {
       inputRef?.current?.blur?.()
     }
-  }, [visible, renderInput])
+  }, [visible, renderInput, focusContent])
 
   const exactLocale = useMemo(() => {
     const locales = moment.locales()
@@ -283,10 +332,54 @@ function DateTimePicker ({
   function _onChangeDate (value: any) {
     const timestamp = getTimestampFromValue(value)
     onChangeDate && onChangeDate(timestamp)
+    if (byKeysRef.current) closeByKey('field')
+    else onChangeVisible(false)
+  }
+
+  function closeByKey (focusNext: 'field' | 'stay') {
+    focusNextRef.current = focusNext
     onChangeVisible(false)
   }
 
+  // react-native-web's TextInput calls onKeyPress for every key that goes down;
+  // a field drawn by `renderInput` that is no text input gives it as onKeyDown
+  function onFieldKeyPress (event: any) {
+    if (visible && event.key === 'Tab') return closeByKey('stay')
+    if (visible && event.key === 'Escape') {
+      closedByEscapeRef.current = true
+      return closeByKey('stay')
+    }
+    if (!['ArrowDown', 'Enter', ' '].includes(event.key)) return
+    event.preventDefault()
+    focusNextRef.current = 'content'
+    if (visible) focusContent()
+    else onChangeVisible(true)
+  }
+
+  // the Escape that closed the calendar doesn't close a dialog around the field
+  // too (react-native-web's Modal closes as the key comes up)
+  function onFieldKeyUp (event: any) {
+    if (event.key !== 'Escape' || !closedByEscapeRef.current) return
+    closedByEscapeRef.current = false
+    event.stopPropagation()
+  }
+
+  function onContentKeyDown (event: any) {
+    byKeysRef.current = true
+    if (event.key === 'Escape') {
+      event.stopPropagation()
+      closedByEscapeRef.current = true
+      return closeByKey('field')
+    }
+    if (event.key !== 'Tab') return
+    const stops = Array.from(contentRef.current.querySelectorAll('[tabindex="0"]:not([disabled])'))
+    if (event.target !== (event.shiftKey ? stops[0] : stops[stops.length - 1])) return
+    event.preventDefault()
+    closeByKey('field')
+  }
+
   function _onPressIn (...args: any[]) {
+    if (focusingFieldRef.current) return
     if (Platform.OS === 'android') {
       showAndroidPicker()
     }
@@ -313,6 +406,11 @@ function DateTimePicker ({
     inputProps.editable = false
     inputProps.onFocus = _onPressIn
     if (textInput) inputProps['aria-valuetext'] = textInput
+    if (mode !== 'time') inputProps['aria-haspopup'] = 'grid'
+    inputProps.onKeyPress = onFieldKeyPress
+    inputProps.onKeyUp = onFieldKeyUp
+    // closed by a key, the field still has the focus: a click opens it again
+    inputProps.onClick = () => { if (!visible) _onPressIn() }
   }
 
   if (Platform.OS === 'android') {
@@ -348,6 +446,9 @@ function DateTimePicker ({
   function renderPopoverContent (): ReactNode {
     return pug`
       Div.content(
+        ref=setContent
+        onKeyDown=Platform.OS === 'web' ? onContentKeyDown : undefined
+        onMouseDown=Platform.OS === 'web' ? () => { byKeysRef.current = false } : undefined
         style={
           paddingBottom: (media.tablet && Platform.OS === 'ios') ? 0 : insets.bottom,
           ...contentStyle
@@ -390,6 +491,7 @@ function DateTimePicker ({
                 finalDate.setMinutes(new Date(newTime).getMinutes())
                 _onChangeDate(finalDate)
               }
+              onTabStop=focusContent
             )
         else if Platform.OS === 'ios'
           Div.actions(row)
@@ -432,7 +534,13 @@ function DateTimePicker ({
   function renderWrapper (children: ReactNode): ReactNode {
     return pug`
       Div.popoverWrapper
-        Div.popoverOverlay(feedback=false onPress=() => onChangeVisible(false))
+        Div.popoverOverlay(
+          feedback=false
+          accessible=false
+          tabIndex=-1
+          aria-hidden
+          onPress=() => onChangeVisible(false)
+        )
         = children
     `
   }

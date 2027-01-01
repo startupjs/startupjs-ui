@@ -1,8 +1,9 @@
-import { useMemo, useCallback, type ReactNode } from 'react'
+import { useMemo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { pug, observer } from 'startupjs'
 import Span from '@startupjs-ui/span'
 import Div from '@startupjs-ui/div'
 import { useMoment } from '../../../helpers'
+import { countMonths, getTabStop, isSameDay, moveDay, type CalendarDay } from '../dayKeys'
 import './index.cssx.styl'
 
 interface DaysProps {
@@ -15,6 +16,7 @@ interface DaysProps {
   minDate?: number
   range?: [number, number]
   onChangeDate?: (value: number) => void
+  onChangeMonth?: (months: number) => void
 }
 
 function Days ({
@@ -26,7 +28,8 @@ function Days ({
   maxDate,
   minDate,
   range,
-  onChangeDate
+  onChangeDate,
+  onChangeMonth
 }: DaysProps): ReactNode {
   const moment = useMoment()
   const weekdaysShort = useMemo(() => {
@@ -58,6 +61,7 @@ function Days ({
       for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
         weekLine.push({
           label: currentDay.format('DD'),
+          year: currentDay.year(),
           month: currentDay.month(),
           day: currentDay.date(),
           value: +currentDay,
@@ -74,10 +78,12 @@ function Days ({
   }, [uiDate, timezone, moment])
 
   function _onChangeDay (item: any) {
+    // the day comes last: the shown month may lack it
     const timestamp = +moment
       .tz(uiDate, timezone)
-      .date(item.day)
+      .year(item.year)
       .month(item.month)
+      .date(item.day)
 
     onChangeDate && onChangeDate(timestamp)
   }
@@ -93,6 +99,45 @@ function Days ({
 
     return isDisabledDay || isBeforeMinDate || isAfterMaxDate
   }, [disabledDays, maxDate, minDate, timezone, moment])
+
+  // web: the days are one Tab stop and the keys move between them (dayKeys.ts),
+  // to another month's page too
+  const [current, setCurrent] = useState<CalendarDay | null>(null)
+  const tabStopRef = useRef<any>(null)
+  const movedRef = useRef(false)
+  const toDay = (value: any): CalendarDay => {
+    const local = moment.tz(value, timezone)
+    return { year: local.year(), month: local.month(), day: local.date() }
+  }
+  const shown = toDay(uiDate)
+  const tabStop = getTabStop(matrixMonthDays.flat(), { current, picked: toDay(date), month: shown.month })
+
+  // the day a key led to takes the focus once its month is the page shown
+  useEffect(() => {
+    if (!movedRef.current || !current || countMonths(toDay(uiDate), current)) return
+    movedRef.current = false
+    tabStopRef.current?.focus?.()
+  }, [current, uiDate]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function onDayKeyDown (event: any, item: any, column: number) {
+    if (event.key === ' ') {
+      event.preventDefault()
+      if (!event.repeat && !isDisableDay(item.value)) _onChangeDay(item)
+      return
+    }
+    const next = moveDay(item, event, {
+      column,
+      min: minDate == null ? undefined : toDay(minDate),
+      max: maxDate == null ? undefined : toDay(maxDate)
+    })
+    if (!next) return
+    event.preventDefault()
+    if (isSameDay(next, item)) return
+    movedRef.current = true
+    setCurrent(next)
+    const months = countMonths(shown, next)
+    if (months) onChangeMonth?.(months)
+  }
 
   function getLabelActive (value: number) {
     return range
@@ -113,7 +158,9 @@ function Days ({
       Div.row(key='week-' + weekIndex row role='row')
         for day, dayIndex in matrixMonthDays[weekIndex]
           Div.cell(
-            key=weekIndex + '-' + dayIndex
+            key=day.testID
+            ref=day === tabStop ? tabStopRef : undefined
+            tabIndex=day === tabStop ? 0 : -1
             role='gridcell'
             aria-label=day.ariaLabel
             styleName={
@@ -125,6 +172,7 @@ function Days ({
             disabled=isDisableDay(day.value)
             testID=day.testID
             onPress=() => _onChangeDay(day)
+            onKeyDown=event => onDayKeyDown(event, day, dayIndex)
           )
             Span.label(
               key='day-label-' + weekIndex + '-' + dayIndex
